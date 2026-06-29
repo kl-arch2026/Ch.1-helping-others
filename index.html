@@ -1,0 +1,192 @@
+import React, { useState, useRef } from 'react';
+import { Check, X, RefreshCw, Trophy, Lightbulb } from 'lucide-react';
+
+const SENTENCES = [
+  { id: 'snacks', before: "Mum is in the kitchen. She will", after: "for the party.", answer: 'prepare snacks' },
+  { id: 'gifts', before: "We bought presents and used colourful paper to", after: ".", answer: 'wrap gifts' },
+  { id: 'books', before: "The library asked us to", after: "for the village school.", answer: 'collect old books' },
+  { id: 'toys', before: "We want to", after: "and give them to younger children.", answer: 'collect old toys' },
+  { id: 'clothes', before: "Don't throw them away! Let's", after: "for charity.", answer: 'collect old clothes' },
+  { id: 'paint', before: "The wood looks old, so we will", after: "a bright blue colour.", answer: 'paint the bookshelves' },
+  { id: 'floor', before: "It's very dusty here. I need to", after: "with a mop.", answer: 'clean the floor' },
+  { id: 'tables', before: "After lunch, please", after: "with a wet cloth.", answer: 'clean the tables' },
+  { id: 'tidy', before: "The room is messy. Can you", after: "and put them in the box?", answer: 'tidy up the toys' },
+  { id: 'play', before: "When the work is done, we can", after: "together.", answer: 'play games' },
+  { id: 'visit', before: "On Saturday our class will", after: "to help the kids.", answer: "visit a children's centre" },
+];
+
+const COLORS = {
+  snacks: 'bg-amber-400', gifts: 'bg-rose-400', books: 'bg-sky-400',
+  toys: 'bg-orange-400', clothes: 'bg-emerald-400', paint: 'bg-violet-400',
+  floor: 'bg-cyan-400', tables: 'bg-teal-400', tidy: 'bg-lime-500',
+  play: 'bg-fuchsia-400', visit: 'bg-pink-400',
+};
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export default function GapFillGame() {
+  const [bank, setBank] = useState(() => shuffle(SENTENCES.map((s) => s.id)));
+  const [filled, setFilled] = useState({}); // sentenceId -> wordId
+  const [dragId, setDragId] = useState(null);
+  const [wrong, setWrong] = useState(null);
+  const touchData = useRef(null);
+
+  const labelOf = (id) => SENTENCES.find((s) => s.id === id).answer;
+  const solved = Object.keys(filled).length;
+  const total = SENTENCES.length;
+  const finished = solved === total;
+  const available = bank.filter((id) => !Object.values(filled).includes(id));
+
+  function tryFill(sentenceId, wordId) {
+    if (filled[sentenceId]) return;
+    if (sentenceId === wordId) {
+      setFilled((p) => ({ ...p, [sentenceId]: wordId }));
+    } else {
+      setWrong(sentenceId);
+      setTimeout(() => setWrong(null), 500);
+    }
+  }
+
+  function handleDrop(e, sentenceId) {
+    e.preventDefault();
+    if (dragId) tryFill(sentenceId, dragId);
+    setDragId(null);
+  }
+
+  function onTouchStart(id) {
+    setDragId(id);
+    touchData.current = id;
+  }
+  function onTouchEnd(e) {
+    const t = e.changedTouches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    const slot = el && el.closest('[data-slot]');
+    if (slot && touchData.current) {
+      tryFill(slot.getAttribute('data-slot'), touchData.current);
+    }
+    setDragId(null);
+    touchData.current = null;
+  }
+
+  function reset() {
+    setBank(shuffle(SENTENCES.map((s) => s.id)));
+    setFilled({});
+    setWrong(null);
+  }
+
+  return (
+    <div className="min-h-screen w-full bg-gradient-to-br from-sky-50 via-indigo-50 to-purple-50 p-4 sm:p-6">
+      <div className="max-w-4xl mx-auto">
+        <div className="text-center mb-5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-indigo-700 flex items-center justify-center gap-2">
+            <Lightbulb className="text-amber-500" /> Fill in the Gaps
+          </h1>
+          <p className="text-slate-500 mt-1 text-sm sm:text-base">
+            Drag the correct phrase into each blank space.
+          </p>
+        </div>
+
+        {/* Progress */}
+        <div className="bg-white rounded-2xl shadow-sm p-3 mb-5 flex items-center gap-3 sticky top-2 z-10">
+          <div className="flex-1 h-3 bg-slate-200 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-400 to-teal-500 transition-all duration-500"
+              style={{ width: `${(solved / total) * 100}%` }}
+            />
+          </div>
+          <span className="text-sm font-bold text-slate-600 whitespace-nowrap">{solved}/{total}</span>
+          <button
+            onClick={reset}
+            className="flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-800 bg-indigo-50 px-3 py-1.5 rounded-full transition"
+          >
+            <RefreshCw size={15} /> Reset
+          </button>
+        </div>
+
+        {finished && (
+          <div className="mb-5 bg-gradient-to-r from-amber-300 to-yellow-400 rounded-2xl p-4 text-center shadow-lg">
+            <div className="flex items-center justify-center gap-2 text-amber-900 font-extrabold text-xl">
+              <Trophy /> Excellent! Every sentence is complete!
+            </div>
+          </div>
+        )}
+
+        {/* Word bank */}
+        <div className="bg-white/70 rounded-2xl p-4 shadow-sm mb-6">
+          <h2 className="text-xs font-bold text-slate-500 uppercase tracking-wide mb-3">Word Bank</h2>
+          <div className="flex flex-wrap gap-2 min-h-10">
+            {available.length === 0 ? (
+              <p className="text-slate-400 text-sm italic">All phrases used! 🎉</p>
+            ) : (
+              available.map((id) => (
+                <div
+                  key={id}
+                  draggable
+                  onDragStart={() => setDragId(id)}
+                  onDragEnd={() => setDragId(null)}
+                  onTouchStart={() => onTouchStart(id)}
+                  onTouchEnd={onTouchEnd}
+                  className={`cursor-grab active:cursor-grabbing select-none px-3 py-2 rounded-xl text-sm font-semibold text-white shadow-md transition-transform hover:scale-105 ${COLORS[id]} ${dragId === id ? 'opacity-40 scale-95' : ''}`}
+                >
+                  {labelOf(id)}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Sentences */}
+        <div className="space-y-3">
+          {SENTENCES.map((s, i) => {
+            const placed = filled[s.id];
+            const isWrong = wrong === s.id;
+            return (
+              <div
+                key={s.id}
+                className="bg-white rounded-2xl shadow-sm p-4 flex flex-wrap items-center gap-x-2 gap-y-2 text-slate-700 text-base sm:text-lg leading-relaxed"
+              >
+                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-indigo-100 text-indigo-600 font-bold text-sm shrink-0">
+                  {i + 1}
+                </span>
+                <span>{s.before}</span>
+                <span
+                  data-slot={s.id}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => handleDrop(e, s.id)}
+                  className={`inline-flex items-center justify-center min-w-32 px-3 py-1.5 rounded-lg font-semibold transition-all duration-200
+                    ${placed
+                      ? `${COLORS[placed]} text-white shadow`
+                      : isWrong
+                      ? 'border-2 border-red-400 bg-red-50 text-red-400 animate-bounce'
+                      : 'border-2 border-dashed border-slate-300 text-slate-300'}`}
+                >
+                  {placed ? (
+                    <span className="flex items-center gap-1">
+                      <Check size={15} /> {labelOf(placed)}
+                    </span>
+                  ) : isWrong ? (
+                    <span className="flex items-center gap-1"><X size={15} /> try again</span>
+                  ) : (
+                    '_______'
+                  )}
+                </span>
+                <span>{s.after}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <p className="text-center text-xs text-slate-400 mt-5">
+          Tip: On touch screens, press and drag a phrase into a blank.
+        </p>
+      </div>
+    </div>
+  );
+}
